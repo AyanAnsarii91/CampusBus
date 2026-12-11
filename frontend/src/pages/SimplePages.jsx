@@ -56,11 +56,10 @@ export function StudentRoutes() {
               role="tab"
               aria-selected={shift === "morning"}
               onClick={() => setShift("morning")}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
-                shift === "morning"
-                  ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${shift === "morning"
+                ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
             >
               ☀️ Morning Pickup
             </button>
@@ -69,11 +68,10 @@ export function StudentRoutes() {
               role="tab"
               aria-selected={shift === "evening"}
               onClick={() => setShift("evening")}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
-                shift === "evening"
-                  ? "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${shift === "evening"
+                ? "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
             >
               🌙 Evening Drop (3:30 PM)
             </button>
@@ -110,11 +108,10 @@ export function StudentRoutes() {
                   </p>
                 </div>
 
-                <span className={`rounded-full px-3 py-1 text-xs font-bold border ${
-                  isEvening
-                    ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800"
-                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                }`}>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold border ${isEvening
+                  ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800"
+                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                  }`}>
                   {isEvening ? "Evening Return" : "Morning Pickup"}
                 </span>
               </div>

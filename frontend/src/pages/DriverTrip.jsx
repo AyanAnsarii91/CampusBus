@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
-import { MapPin, Navigation, Radio, Square, TriangleAlert } from "lucide-react";
+import {
+  MapPin,
+  Navigation,
+  Radio,
+  Square,
+  TriangleAlert,
+  Smartphone,
+  WifiOff,
+  Settings,
+} from "lucide-react";
 import Layout from "../components/Layout";
-import { SOCKET_URL, authApi, busApi, routeApi, tripApi } from "../services/api";
+import {
+  SOCKET_URL,
+  authApi,
+  busApi,
+  routeApi,
+  tripApi,
+  getCustomServerUrl,
+  setCustomServerUrl,
+} from "../services/api";
 import { auth } from "../services/firebase";
 import { useAuth } from "../hooks/useAuth";
 import MapView from "../components/MapView";
@@ -25,11 +42,15 @@ export default function DriverTrip() {
   const [route, setRoute] = useState(null);
   const [trip, setTrip] = useState(null);
   const [shift, setShift] = useState(() =>
-    new Date().getHours() >= 13 ? "evening" : "morning"
+    new Date().getHours() >= 13 ? "evening" : "morning",
   );
   const [tripLoading, setTripLoading] = useState(true);
   const [pos, setPos] = useState(null);
   const [gpsError, setGpsError] = useState("");
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [customServerInput, setCustomServerInput] = useState(() =>
+    getCustomServerUrl(),
+  );
   const socket = useRef(null);
   const watch = useRef(null);
   const latestPos = useRef(null);
@@ -48,6 +69,12 @@ export default function DriverTrip() {
   }, [trip]);
 
   const startGpsWatching = (activeBusId, activeTripId) => {
+    const currentBus = busRef.current;
+    const currentTrip = tripRef.current;
+    const currentBusId = activeBusId || currentBus?._id;
+    const currentTripId = activeTripId || currentTrip?._id;
+
+    // 2. Web Browser / PWA Geolocation fallback
     if (
       typeof window !== "undefined" &&
       !window.isSecureContext &&
@@ -55,7 +82,7 @@ export default function DriverTrip() {
       window.location.hostname !== "127.0.0.1"
     ) {
       setGpsError(
-        "Location tracking requires HTTPS or localhost. Please access the application via HTTPS."
+        "Location tracking requires HTTPS or localhost. Please access the application via HTTPS.",
       );
       return;
     }
@@ -71,17 +98,12 @@ export default function DriverTrip() {
     setGpsError("");
 
     console.info("[DriverTrip] Requesting browser GPS watch.", {
-      busId: activeBusId,
-      tripId: activeTripId,
+      busId: currentBusId,
+      tripId: currentTripId,
     });
 
     watch.current = navigator.geolocation.watchPosition(
       (position) => {
-        const currentBus = busRef.current;
-        const currentTrip = tripRef.current;
-        const currentBusId = activeBusId || currentBus?._id;
-        const currentTripId = activeTripId || currentTrip?._id;
-
         const payload = {
           busId: currentBusId,
           tripId: currentTripId,
@@ -186,7 +208,10 @@ export default function DriverTrip() {
             }
           }
         } catch (refreshErr) {
-          console.warn("[DriverTrip] Firebase token refresh failed:", refreshErr);
+          console.warn(
+            "[DriverTrip] Firebase token refresh failed:",
+            refreshErr,
+          );
         }
 
         // 2. Validate current session against REST API
@@ -205,11 +230,11 @@ export default function DriverTrip() {
         }
 
         setGpsError(
-          "Driver session has expired or is invalid. Please sign out and sign in again to broadcast live location."
+          "Driver session has expired or is invalid. Please sign out and sign in again to broadcast live location.",
         );
       } else {
         setGpsError(
-          `Live connection notice: ${error.message || "connecting..."}. Local GPS is active.`
+          `Live connection notice: ${error.message || "connecting..."}. Local GPS is active.`,
         );
       }
     });
@@ -238,7 +263,9 @@ export default function DriverTrip() {
         const driverId = user.id || user._id;
         const assignedBus = response.data.buses.find((item) => {
           const assignedDriverId =
-            typeof item.driverId === "object" ? item.driverId?._id : item.driverId;
+            typeof item.driverId === "object"
+              ? item.driverId?._id
+              : item.driverId;
           return assignedDriverId === driverId;
         });
         if (cancelled) return;
@@ -247,7 +274,9 @@ export default function DriverTrip() {
           console.error("[DriverTrip] No bus is assigned to this driver.", {
             driverId,
           });
-          setGpsError("No bus is assigned to your account. Contact an administrator.");
+          setGpsError(
+            "No bus is assigned to your account. Contact an administrator.",
+          );
           return;
         }
         console.info("[DriverTrip] Assigned bus loaded.", {
@@ -267,7 +296,9 @@ export default function DriverTrip() {
 
         const activeTrip = activeTripsResponse.data.trips.find((item) => {
           const tripDriverId =
-            typeof item.driverId === "object" ? item.driverId?._id : item.driverId;
+            typeof item.driverId === "object"
+              ? item.driverId?._id
+              : item.driverId;
           const tripBusId =
             typeof item.busId === "object" ? item.busId?._id : item.busId;
           return (
@@ -298,12 +329,16 @@ export default function DriverTrip() {
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("[DriverTrip] Failed to load assigned bus or active trip.", {
-            status: error.response?.status,
-            message: error.response?.data?.message || error.message,
-          });
+          console.error(
+            "[DriverTrip] Failed to load assigned bus or active trip.",
+            {
+              status: error.response?.status,
+              message: error.response?.data?.message || error.message,
+            },
+          );
           setGpsError(
-            error.response?.data?.message || "Could not load your assigned bus and trip.",
+            error.response?.data?.message ||
+            "Could not load your assigned bus and trip.",
           );
         }
       } finally {
@@ -322,8 +357,12 @@ export default function DriverTrip() {
     setGpsError("");
     hasLoggedGpsFix.current = false;
     if (!bus) {
-      console.error("[DriverTrip] Trip start blocked: no assigned bus is loaded.");
-      setGpsError("No bus is assigned to your account. Contact an administrator.");
+      console.error(
+        "[DriverTrip] Trip start blocked: no assigned bus is loaded.",
+      );
+      setGpsError(
+        "No bus is assigned to your account. Contact an administrator.",
+      );
       return;
     }
 
@@ -337,7 +376,9 @@ export default function DriverTrip() {
     });
     const token = getCleanToken();
     if (!token) {
-      setGpsError("Your driver session has expired. Sign in again to start a trip.");
+      setGpsError(
+        "Your driver session has expired. Sign in again to start a trip.",
+      );
       return;
     }
     const authConfig = {
@@ -374,7 +415,9 @@ export default function DriverTrip() {
           const driverId = user.id || user._id;
           const existingTrip = activeTripsResponse.data.trips.find((item) => {
             const tripDriverId =
-              typeof item.driverId === "object" ? item.driverId?._id : item.driverId;
+              typeof item.driverId === "object"
+                ? item.driverId?._id
+                : item.driverId;
             const tripBusId =
               typeof item.busId === "object" ? item.busId?._id : item.busId;
             return (
@@ -401,7 +444,9 @@ export default function DriverTrip() {
   const stop = async () => {
     try {
       if (trip) {
-        console.info("[DriverTrip] Requesting trip stop.", { tripId: trip._id });
+        console.info("[DriverTrip] Requesting trip stop.", {
+          tripId: trip._id,
+        });
         await tripApi.stop(
           { tripId: trip._id },
           tripAuthConfig.current || undefined,
@@ -417,6 +462,7 @@ export default function DriverTrip() {
       setGpsError(error.response?.data?.message || "Could not stop trip.");
       return;
     }
+
     if (watch.current) {
       navigator.geolocation.clearWatch(watch.current);
       watch.current = null;
@@ -433,32 +479,94 @@ export default function DriverTrip() {
       : route?.stops || [];
 
   const completedStopIds = new Set(
-    (trip?.stopArrivals || []).map((a) => String(a.stopId || a.stopName))
+    (trip?.stopArrivals || []).map((a) => String(a.stopId || a.stopName)),
   );
   const nextStop =
-    displayStops.find(
-      (s) => !completedStopIds.has(String(s._id || s.name))
-    ) || displayStops[displayStops.length - 1];
+    displayStops.find((s) => !completedStopIds.has(String(s._id || s.name))) ||
+    displayStops[displayStops.length - 1];
 
   return (
     <Layout>
       <div className="mx-auto max-w-3xl space-y-5">
-        <div>
-          <p className="text-sm font-bold text-blue-600">DRIVER MODE</p>
-          <h1 className="mt-1 text-3xl font-black">
-            {bus?.busNumber || "Assigned bus"}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {route?.name || "Loading route…"}
-          </p>
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-bold text-blue-600">DRIVER MODE</p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                Web Browser
+              </span>
+            </div>
+            <h1 className="mt-1 text-3xl font-black">
+              {bus?.busNumber || "Assigned bus"}
+            </h1>
+            <p className="text-sm text-slate-500">
+              {route?.name || "Loading route…"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowServerConfig((prev) => !prev)}
+            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
+            title="Configure Backend Connection"
+          >
+            <Settings size={14} /> Server
+          </button>
         </div>
+
+        {showServerConfig && (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-xs">
+            <p className="font-bold text-blue-900">Custom Backend Server URL</p>
+            <p className="mt-0.5 text-slate-600">
+              When testing on a physical phone via Wi-Fi, enter your computer's
+              LAN IP (e.g.{" "}
+              <code className="rounded bg-blue-100 px-1 font-mono">
+                http://192.168.1.100:5000
+              </code>
+              ) or leave blank for production.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={customServerInput}
+                onChange={(e) => setCustomServerInput(e.target.value)}
+                placeholder="https://campusbus-1czm.onrender.com or http://192.168.x.x:5000"
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 shadow-sm focus:border-blue-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomServerUrl(customServerInput);
+                  window.location.reload();
+                }}
+                className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white shadow hover:bg-blue-700"
+              >
+                Save & Apply
+              </button>
+              {customServerInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomServerUrl("");
+                    setCustomServerInput("");
+                    window.location.reload();
+                  }}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Active endpoint:{" "}
+              <span className="font-mono font-bold text-slate-700">
+                {SOCKET_URL}
+              </span>
+            </p>
+          </div>
+        )}
         <div className="grid gap-5 md:grid-cols-[1fr_300px]">
           <div className="h-[55vh] min-h-[400px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <MapView
-              location={pos}
-              stops={displayStops}
-              route={displayStops}
-            />
+            <MapView location={pos} stops={displayStops} route={displayStops} />
           </div>
           <div className="space-y-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -516,11 +624,30 @@ export default function DriverTrip() {
 
               <div className="mt-5 space-y-4">
                 <div>
-                  <p className="text-xs uppercase text-slate-400">GPS</p>
-                  <p className="mt-1 font-bold">
-                    {pos ? "Connected" : "Waiting"}
+                  <p className="text-xs uppercase text-slate-400">
+                    Tracking Mode
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-blue-500" />
+                      Browser Geolocation
+                    </>
                   </p>
                 </div>
+                <div>
+                  <p className="text-xs uppercase text-slate-400">GPS Signal</p>
+                  <p className="mt-1 font-bold">
+                    {pos ? (
+                      <span className="text-emerald-700">
+                        Connected{" "}
+                        {pos.accuracy ? `(±${Math.round(pos.accuracy)}m)` : ""}
+                      </span>
+                    ) : (
+                      "Waiting for fix…"
+                    )}
+                  </p>
+                </div>
+
                 <div>
                   <p className="text-xs uppercase text-slate-400">Speed</p>
                   <p className="mt-1 font-bold">
@@ -529,9 +656,7 @@ export default function DriverTrip() {
                 </div>
                 <div>
                   <p className="text-xs uppercase text-slate-400">Next stop</p>
-                  <p className="mt-1 font-bold">
-                    {nextStop?.name || "—"}
-                  </p>
+                  <p className="mt-1 font-bold">{nextStop?.name || "—"}</p>
                 </div>
               </div>
               {gpsError && (
@@ -559,7 +684,9 @@ export default function DriverTrip() {
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 font-black text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
                 >
                   <Navigation size={18} />
-                  {tripLoading ? "CHECKING TRIP…" : `START ${shift === "evening" ? "EVENING DROP" : "MORNING PICKUP"}`}
+                  {tripLoading
+                    ? "CHECKING TRIP…"
+                    : `START ${shift === "evening" ? "EVENING DROP" : "MORNING PICKUP"}`}
                 </button>
               ) : (
                 <button

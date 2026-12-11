@@ -22,28 +22,28 @@ export default function Layout({ children }) {
   const nav =
     user?.role === "student"
       ? [
-          ["/student/dashboard", "Dashboard", LayoutDashboard],
-          ["/student/buses", "Buses", BusFront],
-          ["/student/routes", "Routes", RouteIcon],
-          ["/student/profile", "Profile", CircleUserRound],
-        ]
+        ["/student/dashboard", "Dashboard", LayoutDashboard],
+        ["/student/buses", "Buses", BusFront],
+        ["/student/routes", "Routes", RouteIcon],
+        ["/student/profile", "Profile", CircleUserRound],
+      ]
       : user?.role === "driver"
         ? [
-            ["/driver/dashboard", "Dashboard", LayoutDashboard],
-            ["/driver/trip", "Trip", MapPinned],
-            ["/driver/profile", "Profile", CircleUserRound],
-          ]
+          ["/driver/dashboard", "Dashboard", LayoutDashboard],
+          ["/driver/trip", "Trip", MapPinned],
+          ["/driver/profile", "Profile", CircleUserRound],
+        ]
         : [
-            ["/admin/dashboard", "Dashboard", LayoutDashboard],
-            ["/admin/buses", "Buses", BusFront],
-            ["/admin/routes", "Routes", RouteIcon],
-            ["/admin/stops", "Stops", MapPinned],
-            ["/admin/drivers", "Drivers", Users],
-            ["/admin/students", "Students", Users],
-            ["/admin/trips", "Trips", MapPinned],
-            ["/admin/simulator", "Simulator", Settings],
-            ["/admin/profile", "Profile", CircleUserRound],
-          ];
+          ["/admin/dashboard", "Dashboard", LayoutDashboard],
+          ["/admin/buses", "Buses", BusFront],
+          ["/admin/routes", "Routes", RouteIcon],
+          ["/admin/stops", "Stops", MapPinned],
+          ["/admin/drivers", "Drivers", Users],
+          ["/admin/students", "Students", Users],
+          ["/admin/trips", "Trips", MapPinned],
+          ["/admin/simulator", "Simulator", Settings],
+          ["/admin/profile", "Profile", CircleUserRound],
+        ];
 
   const getInitials = (name) => {
     if (!name) return "U";
@@ -124,10 +124,9 @@ export default function Layout({ children }) {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    isActive
-                      ? "bg-slate-900 dark:bg-blue-600 text-white shadow-sm"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
+                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${isActive
+                    ? "bg-slate-900 dark:bg-blue-600 text-white shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
                   }`
                 }
               >
@@ -147,10 +146,9 @@ export default function Layout({ children }) {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition ${
-                isActive
-                  ? "text-blue-600 dark:text-blue-400"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              `flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition ${isActive
+                ? "text-blue-600 dark:text-blue-400"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`
             }
           >

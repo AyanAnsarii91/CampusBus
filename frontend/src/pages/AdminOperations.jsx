@@ -924,15 +924,15 @@ export function AdminRoutes() {
               : (timetableDrafts[r._id] || []);
             const originalTimetable = isEvening
               ? (r.eveningScheduledStops || []).map((s) => ({
-                  place: s.place,
-                  time: s.time,
-                  stopId: typeof s.stopId === "object" ? s.stopId?._id : s.stopId,
-                }))
+                place: s.place,
+                time: s.time,
+                stopId: typeof s.stopId === "object" ? s.stopId?._id : s.stopId,
+              }))
               : (r.scheduledStops || []).map((s) => ({
-                  place: s.place,
-                  time: s.time,
-                  stopId: typeof s.stopId === "object" ? s.stopId?._id : s.stopId,
-                }));
+                place: s.place,
+                time: s.time,
+                stopId: typeof s.stopId === "object" ? s.stopId?._id : s.stopId,
+              }));
             const hasUnsavedTimetableChanges =
               JSON.stringify(activeTimetable) !== JSON.stringify(originalTimetable);
 
@@ -977,11 +977,10 @@ export function AdminRoutes() {
                         onClick={() =>
                           setRouteShift({ ...routeShift, [r._id]: "morning" })
                         }
-                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                          !isEvening
+                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${!isEvening
                             ? "bg-white text-amber-700 shadow-xs"
                             : "text-slate-600 hover:text-slate-900"
-                        }`}
+                          }`}
                       >
                         ☀️ Morning Pickup
                       </button>
@@ -990,11 +989,10 @@ export function AdminRoutes() {
                         onClick={() =>
                           setRouteShift({ ...routeShift, [r._id]: "evening" })
                         }
-                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                          isEvening
+                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${isEvening
                             ? "bg-white text-indigo-700 shadow-xs"
                             : "text-slate-600 hover:text-slate-900"
-                        }`}
+                          }`}
                       >
                         🌙 Evening Drop (3:30 PM)
                       </button>
@@ -1076,11 +1074,10 @@ export function AdminRoutes() {
                 </div>
 
                 {/* Shift Banner */}
-                <div className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold border ${
-                  isEvening
+                <div className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold border ${isEvening
                     ? "bg-indigo-50 text-indigo-900 border-indigo-200"
                     : "bg-amber-50 text-amber-900 border-amber-200"
-                }`}>
+                  }`}>
                   <span className="uppercase text-[10px] tracking-wider font-extrabold">
                     {isEvening ? "Evening Schedule Mode:" : "Morning Schedule Mode:"}
                   </span>
@@ -1160,9 +1157,8 @@ export function AdminRoutes() {
                             className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-xs"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-black text-white text-[11px] ${
-                                isEvening ? "bg-indigo-600" : "bg-blue-600"
-                              }`}>
+                              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-black text-white text-[11px] ${isEvening ? "bg-indigo-600" : "bg-blue-600"
+                                }`}>
                                 {index + 1}
                               </span>
                               <span className="font-bold text-slate-900 truncate">
@@ -1343,7 +1339,7 @@ export function AdminRoutes() {
                                   {linkInfo.stop &&
                                     linkInfo.stop.name &&
                                     linkInfo.stop.name.trim().toLowerCase() !==
-                                      stop.place.trim().toLowerCase() && (
+                                    stop.place.trim().toLowerCase() && (
                                       <div className="text-[10px] font-normal text-slate-500">
                                         Linked stop: {linkInfo.stop.name}
                                       </div>
@@ -1404,29 +1400,29 @@ export function AdminRoutes() {
                   {(r.driverName ||
                     r.busInCharge ||
                     r.instructions?.length > 0) && (
-                    <div className="bg-slate-50 p-3 text-xs text-slate-600 border-t border-slate-200 space-y-1">
-                      <div className="flex flex-wrap gap-4">
-                        {r.driverName && (
-                          <p>
-                            <strong>Driver:</strong> {r.driverName}{" "}
-                            {r.driverMobile ? `(${r.driverMobile})` : ""}
-                          </p>
-                        )}
-                        {r.busInCharge && (
-                          <p>
-                            <strong>Bus In Charge:</strong> {r.busInCharge}
-                          </p>
+                      <div className="bg-slate-50 p-3 text-xs text-slate-600 border-t border-slate-200 space-y-1">
+                        <div className="flex flex-wrap gap-4">
+                          {r.driverName && (
+                            <p>
+                              <strong>Driver:</strong> {r.driverName}{" "}
+                              {r.driverMobile ? `(${r.driverMobile})` : ""}
+                            </p>
+                          )}
+                          {r.busInCharge && (
+                            <p>
+                              <strong>Bus In Charge:</strong> {r.busInCharge}
+                            </p>
+                          )}
+                        </div>
+                        {r.instructions?.length > 0 && (
+                          <ul className="list-disc pl-4 text-[11px] text-slate-500 space-y-0.5 pt-1">
+                            {r.instructions.map((inst, idx) => (
+                              <li key={idx}>{inst}</li>
+                            ))}
+                          </ul>
                         )}
                       </div>
-                      {r.instructions?.length > 0 && (
-                        <ul className="list-disc pl-4 text-[11px] text-slate-500 space-y-0.5 pt-1">
-                          {r.instructions.map((inst, idx) => (
-                            <li key={idx}>{inst}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
+                    )}
                 </div>
               </div>
             );

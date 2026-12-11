@@ -5,14 +5,59 @@ const LOCAL_BACKEND_URL = "http://localhost:5000";
 const PRODUCTION_BACKEND_URL = "https://campusbus-1czm.onrender.com";
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
+const isNative =
+  typeof window !== "undefined" &&
+  Boolean(
+    window.Capacitor?.isNativePlatform && window.Capacitor.isNativePlatform(),
+  );
+
 const isLocalHost =
-  typeof window !== "undefined" && localHosts.has(window.location.hostname);
+  !isNative &&
+  typeof window !== "undefined" &&
+  localHosts.has(window.location.hostname);
 
 const withoutTrailingSlash = (url) => String(url || "").replace(/\/+$/, "");
 
+export const getCustomServerUrl = () => {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("campusbus_custom_server") || "";
+};
+
+export const setCustomServerUrl = (url) => {
+  if (typeof window === "undefined") return;
+  const clean = withoutTrailingSlash(url);
+  if (clean) {
+    localStorage.setItem("campusbus_custom_server", clean);
+  } else {
+    localStorage.removeItem("campusbus_custom_server");
+  }
+};
+
 const resolveBackendUrl = () => {
+  const custom = getCustomServerUrl();
+  if (custom) return withoutTrailingSlash(custom);
+
   const envApi = import.meta.env.VITE_API_URL;
   const envSocket = import.meta.env.VITE_SOCKET_URL;
+
+  if (isNative) {
+    // On native Android: check non-localhost env or default to production Render
+    if (
+      envSocket &&
+      !envSocket.includes("localhost") &&
+      !envSocket.includes("127.0.0.1")
+    ) {
+      return withoutTrailingSlash(envSocket);
+    }
+    if (
+      envApi &&
+      !envApi.includes("localhost") &&
+      !envApi.includes("127.0.0.1")
+    ) {
+      return withoutTrailingSlash(envApi).replace(/\/api$/, "");
+    }
+    return PRODUCTION_BACKEND_URL;
+  }
 
   if (isLocalHost) {
     if (envSocket) return withoutTrailingSlash(envSocket);
@@ -20,12 +65,19 @@ const resolveBackendUrl = () => {
     return LOCAL_BACKEND_URL;
   }
 
-  // Remote / production host (e.g. prashanticampusbus.onrender.com or mobile LAN):
-  // Filter out any stale localhost build-time environment variables
-  if (envSocket && !envSocket.includes("localhost") && !envSocket.includes("127.0.0.1")) {
+  // Remote / production host (e.g. prashanticampusbus.onrender.com):
+  if (
+    envSocket &&
+    !envSocket.includes("localhost") &&
+    !envSocket.includes("127.0.0.1")
+  ) {
     return withoutTrailingSlash(envSocket);
   }
-  if (envApi && !envApi.includes("localhost") && !envApi.includes("127.0.0.1")) {
+  if (
+    envApi &&
+    !envApi.includes("localhost") &&
+    !envApi.includes("127.0.0.1")
+  ) {
     return withoutTrailingSlash(envApi).replace(/\/api$/, "");
   }
   return PRODUCTION_BACKEND_URL;
@@ -87,7 +139,10 @@ api.interceptors.response.use(
             }
             if (originalRequest.headers) {
               if (typeof originalRequest.headers.set === "function") {
-                originalRequest.headers.set("Authorization", `Bearer ${newToken}`);
+                originalRequest.headers.set(
+                  "Authorization",
+                  `Bearer ${newToken}`,
+                );
               } else {
                 originalRequest.headers.Authorization = `Bearer ${newToken}`;
               }
@@ -141,6 +196,10 @@ export const stopApi = {
 export const tripApi = {
   start: (d, config) => api.post("/trips/start", d, config),
   stop: (d, config) => api.post("/trips/stop", d, config),
+  recordLocation: (id, d, config) =>
+    api.post(`/trips/${id}/location`, d, config),
+  recordLocationBatch: (id, d, config) =>
+    api.post(`/trips/${id}/location-batch`, d, config),
   active: () => api.get("/trips/active"),
   get: (id) => api.get(`/trips/${id}`),
 };

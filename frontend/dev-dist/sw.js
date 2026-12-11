@@ -78,16 +78,16 @@ define(['./workbox-cd5fc262'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/index.html",
-    "revision": "0.ddtt00ab3oc"
+    "revision": "0.n7gp7p8onvo"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//, /^\/socket\.io\//]
+    denylist: [/^\/api\//, /^\/socket\.io\//, /\/api\//, /\/auth\//]
   }));
   workbox.registerRoute(({
     url
-  }) => url.pathname.startsWith("/api") || url.pathname.startsWith("/socket.io"), new workbox.NetworkOnly(), 'GET');
+  }) => url.pathname.startsWith("/api") || url.pathname.includes("/api/") || url.pathname.includes("/auth/") || url.pathname.startsWith("/socket.io"), new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-cache",
     plugins: [new workbox.ExpirationPlugin({
