@@ -1,6 +1,6 @@
 import Trip from "../models/Trip.js";
 import Bus from "../models/Bus.js";
-import { clearSpeedCache } from "../services/location.js";
+import { clearSpeedCache, processLocation } from "../services/location.js";
 export async function start(req, res, next) {
   try {
     if (req.user?.role !== "driver") {
@@ -106,6 +106,105 @@ export async function get(req, res, next) {
     );
     if (!trip) return res.status(404).json({ message: "Trip not found" });
     res.json({ trip });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function recordLocation(req, res, next) {
+  try {
+    if (req.user?.role !== "driver") {
+      return res.status(403).json({ message: "Only drivers can record locations." });
+    }
+    const trip = await Trip.findOne({
+      _id: req.params.id,
+      driverId: req.user._id,
+      status: "active",
+    });
+    if (!trip) {
+      return res.status(404).json({ message: "Active trip not found for driver" });
+    }
+    const bus = await Bus.findOne({ _id: trip.busId, driverId: req.user._id });
+    if (!bus) {
+      return res.status(403).json({ message: "Driver not assigned to this bus" });
+    }
+
+    const { latitude, longitude, speed, heading, accuracy, timestamp } = req.body;
+    const payload = {
+      busId: String(bus._id),
+      tripId: String(trip._id),
+      latitude: Number(latitude),
+      longitude: Number(longitude),
+      speed: speed != null ? Number(speed) : null,
+      heading: heading != null ? Number(heading) : null,
+      accuracy: accuracy != null ? Number(accuracy) : null,
+      timestamp: timestamp ? new Date(timestamp).toISOString() : new Date().toISOString(),
+    };
+
+    const data = await processLocation(payload);
+    req.app.get("io")?.to(`bus:${bus._id}`).emit("bus:location", data);
+    res.json({ ok: true, timestamp: data.timestamp });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function recordLocationBatch(req, res, next) {
+  try {
+    if (req.user?.role !== "driver") {
+      return res.status(403).json({ message: "Only drivers can record locations." });
+    }
+    const trip = await Trip.findOne({
+      _id: req.params.id,
+      driverId: req.user._id,
+      status: "active",
+    });
+    if (!trip) {
+      return res.status(404).json({ message: "Active trip not found for driver" });
+    }
+    const bus = await Bus.findOne({ _id: trip.busId, driverId: req.user._id });
+    if (!bus) {
+      return res.status(403).json({ message: "Driver not assigned to this bus" });
+    }
+
+    const rawList = Array.isArray(req.body.locations) ? req.body.locations : [];
+    if (!rawList.length) {
+      return res.json({ ok: true, processed: 0 });
+    }
+
+    const sorted = [...rawList].sort((a, b) => {
+      const ta = new Date(a.timestamp || 0).getTime();
+      const tb = new Date(b.timestamp || 0).getTime();
+      return ta - tb;
+    });
+
+    let lastData = null;
+    let processedCount = 0;
+    for (const item of sorted) {
+      if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) continue;
+      const payload = {
+        busId: String(bus._id),
+        tripId: String(trip._id),
+        latitude: Number(item.latitude),
+        longitude: Number(item.longitude),
+        speed: item.speed != null ? Number(item.speed) : null,
+        heading: item.heading != null ? Number(item.heading) : null,
+        accuracy: item.accuracy != null ? Number(item.accuracy) : null,
+        timestamp: item.timestamp ? new Date(item.timestamp).toISOString() : new Date().toISOString(),
+      };
+      try {
+        lastData = await processLocation(payload);
+        processedCount++;
+      } catch (err) {
+        console.warn("[Trips] Batch point skipped:", err.message);
+      }
+    }
+
+    if (lastData) {
+      req.app.get("io")?.to(`bus:${bus._id}`).emit("bus:location", lastData);
+    }
+
+    res.json({ ok: true, processed: processedCount, latestTimestamp: lastData?.timestamp });
   } catch (e) {
     next(e);
   }

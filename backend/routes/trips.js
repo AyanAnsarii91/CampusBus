@@ -5,6 +5,8 @@ const r = Router();
 r.use(requireAuth);
 r.post("/start", requireRole("driver"), c.start);
 r.post("/stop", requireRole("driver"), c.stop);
+r.post("/:id/location", requireRole("driver"), c.recordLocation);
+r.post("/:id/location-batch", requireRole("driver"), c.recordLocationBatch);
 r.get("/active", c.active);
 r.get("/:id", c.get);
 export default r;

@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { processLocation } from "../services/location.js";
 import Bus from "../models/Bus.js";
+import Trip from "../models/Trip.js";
 import { verifyFirebaseToken } from "../services/firebaseAuth.js";
 
 export function setupSockets(io) {
@@ -32,7 +33,9 @@ export function setupSockets(io) {
           if (decoded?.uid) {
             user = await User.findOne({ firebaseUid: decoded.uid });
             if (!user && decoded.email) {
-              user = await User.findOne({ email: decoded.email.trim().toLowerCase() });
+              user = await User.findOne({
+                email: decoded.email.trim().toLowerCase(),
+              });
             }
           }
         } catch (fbErr) {
@@ -67,17 +70,42 @@ export function setupSockets(io) {
     socket.on("driver:location", async (payload) => {
       try {
         if (socket.user.role !== "driver") return;
-        const driver = await User.findById(socket.user._id).select("role isActive");
+        const driver = await User.findById(socket.user._id).select(
+          "role isActive",
+        );
         if (!driver || driver.isActive === false) {
-          socket.emit("location:error", { message: "Driver account is deactivated." });
+          socket.emit("location:error", {
+            message: "Driver account is deactivated.",
+          });
           socket.disconnect(true);
           return;
         }
-        const bus = await Bus.findById(payload.busId);
-        if (!bus || String(bus.driverId) !== String(driver._id))
+        const bus = await Bus.findOne({ driverId: driver._id });
+        if (!bus) {
+          return socket.emit("location:error", {
+            message: "No bus is assigned to this driver.",
+          });
+        }
+        if (payload.busId && String(bus._id) !== String(payload.busId)) {
           return socket.emit("location:error", {
             message: "Not assigned to this bus",
           });
+        }
+        const trip = await Trip.findOne({
+          _id: payload.tripId,
+          busId: bus._id,
+          driverId: driver._id,
+          status: "active",
+        });
+        if (!trip) {
+          return socket.emit("location:error", {
+            message: "Active trip not found for this driver and bus",
+          });
+        }
+        // Enforce verified IDs
+        payload.busId = String(bus._id);
+        payload.tripId = String(trip._id);
+
         const data = await processLocation(payload);
         io.to(`bus:${payload.busId}`).emit("bus:location", data);
         socket.emit("location:accepted", { timestamp: data.timestamp });

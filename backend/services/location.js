@@ -125,9 +125,18 @@ export async function processLocation(payload) {
     isStopped,
     STOP_PROXIMITY_METERS,
   );
-  bus.currentLocation = current;
-  bus.lastUpdated = receivedAt;
-  bus.status = isStopped ? "stopped" : "active";
+  const existingGpsTime = bus.currentLocation?.timestamp
+    ? new Date(bus.currentLocation.timestamp).getTime()
+    : 0;
+  const incomingGpsTime = current.timestamp
+    ? new Date(current.timestamp).getTime()
+    : receivedAt.getTime();
+
+  if (!bus.currentLocation || incomingGpsTime >= existingGpsTime) {
+    bus.currentLocation = current;
+    bus.lastUpdated = receivedAt;
+    bus.status = isStopped ? "stopped" : "active";
+  }
   await bus.save();
 
   // Record stop arrival if currently at stop
