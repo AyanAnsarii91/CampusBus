@@ -237,7 +237,26 @@ export async function uploadPhoto(req, res, next) {
     }
 
     const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedMimes.includes(req.file.mimetype)) {
+    const extMimeMap = {
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+      gif: "image/gif",
+    };
+
+    let effectiveMime = String(req.file.mimetype || "").toLowerCase().trim();
+    if (effectiveMime === "image/jpg" || effectiveMime === "image/pjpeg") {
+      effectiveMime = "image/jpeg";
+    } else if (
+      (!effectiveMime || effectiveMime === "application/octet-stream") &&
+      req.file.originalname?.includes(".")
+    ) {
+      const ext = req.file.originalname.split(".").pop().toLowerCase();
+      if (extMimeMap[ext]) effectiveMime = extMimeMap[ext];
+    }
+
+    if (!allowedMimes.includes(effectiveMime)) {
       return res.status(400).json({
         message: "Invalid file type. Only JPG, PNG, WEBP, and GIF images are allowed.",
       });
@@ -267,7 +286,7 @@ export async function uploadPhoto(req, res, next) {
     const storagePath = await uploadProfilePhoto(
       user._id,
       req.file.buffer,
-      req.file.mimetype,
+      effectiveMime,
       req.file.originalname
     );
 

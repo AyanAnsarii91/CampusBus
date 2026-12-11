@@ -1,0 +1,10 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Remove Capacitor Android integration",
+			"type": "shell",
+			"command": "npm uninstall @capacitor/android @capacitor/core @capacitor/cli; if (Test-Path .\\android) { Remove-Item -LiteralPath .\\android -Recurse -Force }; if (Test-Path .\\capacitor.config.ts) { Remove-Item -LiteralPath .\\capacitor.config.ts -Force }; if (Test-Path .\\capacitor.config.json) { Remove-Item -LiteralPath .\\capacitor.config.json -Force }"
+		}
+	]
+}

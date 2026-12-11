@@ -106,10 +106,10 @@ For the Render backend service, set `CLIENT_URL`, `CORS_ORIGINS`, and `SOCKET_IO
 
 All demo passwords are `password123`.
 
-| Role | Email |
-|---|---|
-| Admin | `admin@campusbus.demo` |
-| Driver | `driver@campusbus.demo` |
+| Role    | Email                    |
+| ------- | ------------------------ |
+| Admin   | `admin@campusbus.demo`   |
+| Driver  | `driver@campusbus.demo`  |
 | Student | `student@campusbus.demo` |
 
 ## Safe admin setup
@@ -176,12 +176,14 @@ The `phone` field is optional. A successful request returns `201` with the new d
 ## API
 
 Authentication:
+
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 
 Buses:
+
 - `GET /api/buses`
 - `GET /api/buses/:id`
 - `POST /api/buses`
@@ -190,6 +192,7 @@ Buses:
 - `GET /api/buses/:id/location`
 
 Routes:
+
 - `GET /api/routes`
 - `GET /api/routes/:id`
 - `POST /api/routes`
@@ -197,18 +200,21 @@ Routes:
 - `DELETE /api/routes/:id`
 
 Stops:
+
 - `GET /api/stops`
 - `POST /api/stops`
 - `PUT /api/stops/:id`
 - `DELETE /api/stops/:id`
 
 Trips:
+
 - `POST /api/trips/start`
 - `POST /api/trips/stop`
 - `GET /api/trips/active`
 - `GET /api/trips/:id`
 
 Users:
+
 - `GET /api/users?role=student|driver|admin` (admin only)
 - `GET /api/users/drivers` (admin only; driver status, bus, route, current trip, and activity)
 - `POST /api/users/drivers` (admin only; creates a driver account)
@@ -220,9 +226,11 @@ Users:
 All driver-management endpoints require a valid admin JWT. Password values must be at least 8 characters; password hashes are never serialized to API responses.
 
 Driver-to-bus assignment:
+
 - `PUT /api/buses/:id/driver` (admin only; `{ "driverId": "DRIVER_ID" }`; pass `null` to unassign)
 
 Development simulator:
+
 - `POST /api/simulator/start` (admin only)
 - `POST /api/simulator/stop` (admin only)
 
@@ -232,14 +240,14 @@ Driver sends `driver:location`:
 
 ```json
 {
-  "busId":"BUS_ID",
-  "tripId":"TRIP_ID",
-  "latitude":22.7196,
-  "longitude":75.8577,
-  "speed":32,
-  "heading":120,
-  "timestamp":"2026-10-06T10:30:00Z",
-  "accuracy":8
+  "busId": "BUS_ID",
+  "tripId": "TRIP_ID",
+  "latitude": 22.7196,
+  "longitude": 75.8577,
+  "speed": 32,
+  "heading": 120,
+  "timestamp": "2026-10-06T10:30:00Z",
+  "accuracy": 8
 }
 ```
 

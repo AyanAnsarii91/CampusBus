@@ -258,6 +258,56 @@ export default function StudentDashboard() {
   }, [busId, manualShiftSelected]);
 
   useEffect(() => {
+    const onRefresh = () => {
+      Promise.all([busApi.list(), routeApi.list()])
+        .then(([b, r]) => {
+          setBuses(b.data.buses);
+          setRoutes(r.data.routes);
+        })
+        .catch(() => {});
+      if (busId) {
+        busApi
+          .location(busId)
+          .then((res) => {
+            if (!res.data) return;
+            const loc = res.data.location;
+            setData((prev) => ({
+              ...(prev || {}),
+              latitude: loc?.latitude ?? null,
+              longitude: loc?.longitude ?? null,
+              speed: loc?.speed ?? null,
+              heading: loc?.heading ?? null,
+              accuracy: loc?.accuracy ?? null,
+              timestamp: loc?.timestamp ?? res.data.lastUpdated ?? null,
+              status: res.data.status,
+              lastUpdated: res.data.lastUpdated,
+              activeTrip: res.data.activeTrip,
+              lastTrip: res.data.lastTrip,
+              shift: res.data.activeTrip?.shift || null,
+              stopArrivals:
+                res.data.activeTrip?.stopArrivals ||
+                res.data.lastTrip?.stopArrivals ||
+                [],
+              etaByStop: res.data.etaByStop || {},
+              delaysByStop: res.data.delaysByStop || {},
+              currentStop: res.data.currentStop || null,
+              nearestStop: res.data.nearestStop || null,
+              nextStop: res.data.nextStop || null,
+              nextStopIndex: res.data.nextStopIndex ?? null,
+              routeProgress: res.data.routeProgress ?? null,
+              stopLocationAvailable: res.data.stopLocationAvailable ?? true,
+              isLive: res.data.isLive ?? false,
+              stale: res.data.stale ?? false,
+            }));
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("campusbus:refresh", onRefresh);
+    return () => window.removeEventListener("campusbus:refresh", onRefresh);
+  }, [busId]);
+
+  useEffect(() => {
     if (location) {
       setData((p) => {
         if (location.tripEnded) {

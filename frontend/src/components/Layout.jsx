@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   BusFront,
@@ -8,14 +9,23 @@ import {
   LogOut,
   Settings,
   CircleUserRound,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { InstallPwaButton } from "./PwaInstallPrompt";
+import AndroidAppBanner from "./AndroidAppBanner";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleHeaderRefresh = () => {
+    setRefreshing(true);
+    window.dispatchEvent(new CustomEvent("campusbus:refresh"));
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   const profilePath = `/${user?.role || "student"}/profile`;
 
@@ -70,6 +80,15 @@ export default function Layout({ children }) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <InstallPwaButton variant="header" />
+            <button
+              type="button"
+              onClick={handleHeaderRefresh}
+              className="rounded-xl p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition"
+              title="Refresh data"
+              aria-label="Refresh data"
+            >
+              <RefreshCw size={17} className={refreshing ? "animate-spin" : ""} />
+            </button>
             <ThemeToggle />
 
             {/* Profile Avatar Button */}
@@ -115,6 +134,8 @@ export default function Layout({ children }) {
           </div>
         </div>
       </header>
+
+      <AndroidAppBanner />
 
       <div className="mx-auto flex max-w-7xl gap-6 px-4 py-5 sm:px-6">
         <aside className="hidden w-52 shrink-0 md:block">

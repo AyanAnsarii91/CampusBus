@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       devOptions: {
-        enabled: true,
+        enabled: false,
       },
       includeAssets: [
         "favicon.ico",
@@ -97,13 +97,13 @@ export default defineConfig({
           },
           // Leaflet map tiles caching (safe static tiles)
           {
-            urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\/.*/i,
+            urlPattern: /^https:\/\/(?:[abc]\.tile\.openstreetmap\.org|server\.arcgisonline\.com)\/.*/i,
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "map-tiles-cache",
               expiration: {
-                maxEntries: 120,
-                maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
+                maxEntries: 60,
+                maxAgeSeconds: 60 * 60 * 24 * 3, // 3 days
               },
             },
           },
@@ -114,8 +114,8 @@ export default defineConfig({
             options: {
               cacheName: "static-images-cache",
               expiration: {
-                maxEntries: 60,
-                maxAgeSeconds: 30 * 24 * 60 * 60, // 30 Days
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
               },
             },
           },
