@@ -5,6 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
+    "splash": {
+      "image": "./assets/Splash-icon.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#090D16"
+    },
     "scheme": "campusbusdriver",
     "userInterfaceStyle": "automatic",
     "android": {
@@ -32,6 +37,15 @@
           "locationAlwaysAndWhenInUsePermission": "CampusBus Driver needs background location access to share live bus location during active trips.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/Splash-icon.png",
+          "backgroundColor": "#090D16",
+          "resizeMode": "cover",
+          "imageWidth": 240
         }
       ],
       "expo-secure-store",
