@@ -265,7 +265,7 @@ export async function fetchBusLocation(
   token: string,
   busId: string
 ): Promise<BusTrackingSnapshot> {
-  return request(serverUrl, `/buses/${busId}/location`, { token });
+  return request(serverUrl, `/buses/${encodeURIComponent(busId)}/location`, { token });
 }
 
 export async function fetchRoutes(
@@ -280,7 +280,7 @@ export async function fetchRoute(
   token: string,
   routeId: string
 ): Promise<{ route: RouteInfo }> {
-  return request(serverUrl, `/routes/${routeId}`, { token });
+  return request(serverUrl, `/routes/${encodeURIComponent(routeId)}`, { token });
 }
 
 export async function fetchActiveTrips(
@@ -321,7 +321,7 @@ export async function recordLocationApi(
   tripId: string,
   payload: DriverLocationPayload
 ): Promise<{ ok: boolean; timestamp: string }> {
-  return request(serverUrl, `/trips/${tripId}/location`, {
+  return request(serverUrl, `/trips/${encodeURIComponent(tripId)}/location`, {
     method: 'POST',
     token,
     body: payload,
@@ -335,7 +335,7 @@ export async function recordLocationBatchApi(
   tripId: string,
   locations: DriverLocationPayload[]
 ): Promise<{ ok: boolean; processed: number; latestTimestamp?: string }> {
-  return request(serverUrl, `/trips/${tripId}/location-batch`, {
+  return request(serverUrl, `/trips/${encodeURIComponent(tripId)}/location-batch`, {
     method: 'POST',
     token,
     body: { locations },

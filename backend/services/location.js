@@ -8,6 +8,22 @@ import {
   routeTrackingState,
 } from "./eta.js";
 const speedCache = new Map();
+const lastTimestampByTrip = new Map();
+
+const MAX_FUTURE_SKEW_MS = 2 * 60 * 1000;
+const MAX_STALE_FIX_MS = 24 * 60 * 60 * 1000;
+const MAX_PLAUSIBLE_SPEED_KMH = 220;
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 function setting(name, fallback, minimum = 0) {
   const value = Number(process.env[name]);
@@ -68,11 +84,52 @@ export async function processLocation(payload) {
   ) {
     throw Object.assign(new Error("Invalid GPS speed"), { status: 400 });
   }
+  const parsedTs = timestamp ? new Date(timestamp) : new Date();
+  const tsMs = parsedTs.getTime();
+  const nowMs = Date.now();
+  if (!Number.isFinite(tsMs)) {
+    throw Object.assign(new Error("Invalid GPS timestamp"), { status: 400 });
+  }
+  if (tsMs > nowMs + MAX_FUTURE_SKEW_MS) {
+    throw Object.assign(new Error("GPS timestamp is too far in the future"), { status: 400 });
+  }
+  if (nowMs - tsMs > MAX_STALE_FIX_MS) {
+    throw Object.assign(new Error("GPS timestamp is too stale"), { status: 400 });
+  }
+  const tripKey = String(tripId);
+  if (lastTimestampByTrip.get(tripKey) === tsMs) {
+    throw Object.assign(new Error("Duplicate GPS timestamp for trip"), { status: 409 });
+  }
+
   const trip = await Trip.findOne({ _id: tripId, busId, status: "active" });
   if (!trip)
     throw Object.assign(new Error("Active trip not found"), { status: 403 });
   const bus = await Bus.findById(busId);
   if (!bus) throw Object.assign(new Error("Bus not found"), { status: 404 });
+
+  // Plausibility check: reject impossible teleportation jumps between consecutive fixes
+  if (
+    bus.currentLocation &&
+    Number.isFinite(bus.currentLocation.latitude) &&
+    Number.isFinite(bus.currentLocation.longitude) &&
+    bus.currentLocation.timestamp
+  ) {
+    const prevMs = new Date(bus.currentLocation.timestamp).getTime();
+    const dtSec = (tsMs - prevMs) / 1000;
+    if (dtSec >= 1) {
+      const distM = haversineMeters(
+        bus.currentLocation.latitude,
+        bus.currentLocation.longitude,
+        latitude,
+        longitude,
+      );
+      const impliedKmh = (distM / dtSec) * 3.6;
+      if (impliedKmh > MAX_PLAUSIBLE_SPEED_KMH) {
+        throw Object.assign(new Error("Implausible GPS speed jump detected"), { status: 400 });
+      }
+    }
+  }
+  lastTimestampByTrip.set(tripKey, tsMs);
   const route = await Route.findById(bus.routeId)
     .populate("stops")
     .populate("eveningStops")
@@ -95,7 +152,7 @@ export async function processLocation(payload) {
     speed: currentSpeed,
     heading,
     accuracy,
-    timestamp: new Date(timestamp || Date.now()),
+    timestamp: parsedTs,
     lowSpeedSince,
   };
 
@@ -279,6 +336,7 @@ export async function getBusTrackingState(bus, activeTrip) {
   };
 }
 
-export function clearSpeedCache(busId) {
+export function clearSpeedCache(busId, tripId) {
   speedCache.delete(busId);
+  if (tripId) lastTimestampByTrip.delete(String(tripId));
 }

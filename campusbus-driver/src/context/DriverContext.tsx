@@ -18,8 +18,6 @@ import {
   DEFAULT_SERVER_URL,
   GPS_DISTANCE_INTERVAL_M,
   GPS_TIME_INTERVAL_MS,
-  SERVER_STALE_THRESHOLD_MS,
-  STALE_FIX_THRESHOLD_MS,
 } from '@/constants/config';
 import {
   ApiError,
@@ -120,9 +118,6 @@ interface DriverContextValue {
     servicesEnabled: boolean;
   }>;
   requestLocationPermissions: (requireBackground?: boolean) => Promise<boolean>;
-  isFixStale: boolean;
-  isServerAckStale: boolean;
-  nowMs: number;
   login: (email: string, password: string, customUrl?: string) => Promise<void>;
   register: (
     name: string,
@@ -186,7 +181,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
   const [canAskForeground, setCanAskForeground] = useState(true);
   const [canAskBackground, setCanAskBackground] = useState(true);
   const [locationServicesEnabled, setLocationServicesEnabled] = useState(true);
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const socketRef = useRef<Socket | null>(null);
   const fgSubRef = useRef<Location.LocationSubscription | null>(null);
@@ -232,7 +226,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
       setForegroundPermission(fgGranted ? 'granted' : 'denied');
       setCanAskForeground(fg.canAskAgain ?? true);
     } catch (err) {
-      console.warn('[DriverContext] Foreground permission check failed:', err);
+      if (__DEV__) console.warn('[DriverContext] Foreground permission check failed:', err);
       setForegroundPermission('unknown');
     }
 
@@ -244,7 +238,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
         setBackgroundPermission(bgGranted ? 'granted' : 'denied');
         setCanAskBackground(bg.canAskAgain ?? true);
       } catch (err) {
-        console.warn('[DriverContext] Background permission check failed:', err);
+        if (__DEV__) console.warn('[DriverContext] Background permission check failed:', err);
         setBackgroundPermission('unknown');
       }
     } else {
@@ -357,7 +351,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       // Keep items in queue for next retry
-      console.warn('[DriverContext] Queue flush failed:', err);
+      if (__DEV__) console.warn('[DriverContext] Queue flush failed:', err);
     } finally {
       isFlushingRef.current = false;
       setIsFlushingQueue(false);
@@ -403,6 +397,18 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
           err.message === 'Invalid token' ||
           err.message === 'Authentication required'
         ) {
+          // Stop infinite reconnect loop, clear session, and stop tracking
+          socket.io.opts.reconnection = false;
+          socket.removeAllListeners();
+          socket.disconnect();
+          socketRef.current = null;
+          void stopTrackingResources();
+          void clearAuthSession();
+          setUser(null);
+          setToken(null);
+          setBus(null);
+          setRoute(null);
+          setTrip(null);
           setErrorMessage(
             'Session expired or unauthorized. Please sign in again.'
           );
@@ -424,7 +430,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
 
       socketRef.current = socket;
     },
-    [flushQueue]
+    [flushQueue, stopTrackingResources]
   );
 
   const startGpsTracking = useCallback(
@@ -459,7 +465,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
         busTitle,
         shift: activeTrip.shift,
         startedAt: activeTrip.startedAt,
-        token: activeToken,
         serverUrl: activeServerUrl,
       });
 
@@ -482,66 +487,11 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
         fgSubRef.current = null;
       }
 
-      fgSubRef.current = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.BestForNavigation,
-          timeInterval: GPS_TIME_INTERVAL_MS,
-          distanceInterval: GPS_DISTANCE_INTERVAL_M,
-        },
-        async (loc) => {
-          const payload = normalizeLocationObject(
-            loc,
-            activeBusId,
-            activeTrip._id
-          );
-          if (!payload) return;
-
-          setLatestLocation(payload);
-          setLastFixAt(Date.now());
-
-          if (socketRef.current?.connected) {
-            socketRef.current.emit('driver:location', payload);
-            void updateDriverTripNotification({
-              busTitle,
-              shift: activeTrip.shift,
-              speed: payload.speed,
-              queueCount: 0,
-              timestamp: payload.timestamp,
-            });
-          } else {
-            try {
-              const res = await recordLocationApi(
-                activeServerUrl,
-                activeToken,
-                activeTrip._id,
-                payload
-              );
-              setLastAcceptedAt(
-                res.timestamp ? new Date(res.timestamp).getTime() : Date.now()
-              );
-              void updateDriverTripNotification({
-                busTitle,
-                shift: activeTrip.shift,
-                speed: payload.speed,
-                queueCount: 0,
-                timestamp: payload.timestamp,
-              });
-            } catch {
-              await enqueueLocation(payload);
-              const count = await getQueueCount(activeTrip._id);
-              setQueueCount(count);
-              void updateDriverTripNotification({
-                busTitle,
-                shift: activeTrip.shift,
-                speed: payload.speed,
-                queueCount: count,
-                timestamp: payload.timestamp,
-              });
-            }
-          }
-        }
-      );
-
+      // Use a single active GPS pipeline: prefer the Android/iOS background
+      // location task on native (handles both foreground & background with one
+      // GPS session) and only fall back to watchPositionAsync on web or if
+      // starting background updates fails.
+      let bgStarted = false;
       if (Platform.OS !== 'web') {
         try {
           const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(
@@ -564,14 +514,99 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
               },
             });
           }
+          bgStarted = true;
           setBackgroundActive(true);
         } catch (bgErr) {
-          console.warn(
-            '[DriverContext] Background location start failed:',
-            bgErr
-          );
+          if (__DEV__) {
+            console.warn(
+              '[DriverContext] Background location start failed, falling back to foreground watcher:',
+              bgErr
+            );
+          }
           setBackgroundActive(false);
         }
+      }
+
+      if (!bgStarted) {
+        fgSubRef.current = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.High,
+            timeInterval: GPS_TIME_INTERVAL_MS,
+            distanceInterval: GPS_DISTANCE_INTERVAL_M,
+          },
+          async (loc) => {
+            const payload = normalizeLocationObject(
+              loc,
+              activeBusId,
+              activeTrip._id
+            );
+            if (!payload) return;
+
+            setLatestLocation(payload);
+            setLastFixAt(Date.now());
+
+            if (socketRef.current?.connected) {
+              socketRef.current.emit('driver:location', payload);
+              void updateDriverTripNotification({
+                busTitle,
+                shift: activeTrip.shift,
+                speed: payload.speed,
+                queueCount: 0,
+                timestamp: payload.timestamp,
+              });
+            } else {
+              try {
+                const res = await recordLocationApi(
+                  activeServerUrl,
+                  activeToken,
+                  activeTrip._id,
+                  payload
+                );
+                setLastAcceptedAt(
+                  res.timestamp ? new Date(res.timestamp).getTime() : Date.now()
+                );
+                void updateDriverTripNotification({
+                  busTitle,
+                  shift: activeTrip.shift,
+                  speed: payload.speed,
+                  queueCount: 0,
+                  timestamp: payload.timestamp,
+                });
+              } catch (err) {
+                if (err instanceof ApiError && err.status === 401) {
+                  await stopTrackingResources();
+                  await clearAuthSession();
+                  setUser(null);
+                  setToken(null);
+                  setTrip(null);
+                  setErrorMessage('Session expired. Please sign in again.');
+                  return;
+                }
+                if (
+                  err instanceof ApiError &&
+                  (err.status === 403 ||
+                    (err.status === 404 && !err.message.startsWith('Route not found')))
+                ) {
+                  await clearActiveTripContext();
+                  await stopTrackingResources();
+                  setTrip(null);
+                  setErrorMessage(err.message);
+                  return;
+                }
+                await enqueueLocation(payload);
+                const count = await getQueueCount(activeTrip._id);
+                setQueueCount(count);
+                void updateDriverTripNotification({
+                  busTitle,
+                  shift: activeTrip.shift,
+                  speed: payload.speed,
+                  queueCount: count,
+                  timestamp: payload.timestamp,
+                });
+              }
+            }
+          }
+        );
       }
 
       connectSocket(activeToken, activeServerUrl);
@@ -579,7 +614,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
       setQueueCount(pending);
       return true;
     },
-    [connectSocket]
+    [connectSocket, stopTrackingResources]
   );
 
   const loadDriverWorkspace = useCallback(
@@ -695,7 +730,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
           setUser(storedUser);
         }
       } catch (err) {
-        console.warn('[DriverContext] Startup storage read failed:', err);
+        if (__DEV__) console.warn('[DriverContext] Startup storage read failed:', err);
       } finally {
         // Always release splash screen promptly after local storage check
         if (mounted) setIsBootstrapping(false);
@@ -737,7 +772,7 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
             'Unable to reach server. Showing cached session — check network or server URL.'
           );
         } else {
-          console.warn('[DriverContext] Background session verify failed:', err);
+          if (__DEV__) console.warn('[DriverContext] Background session verify failed:', err);
         }
       }
     })();
@@ -758,7 +793,15 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
         setLastAcceptedAt(new Date(event.acceptedTimestamp).getTime());
       }
       setQueueCount(event.queueCount);
-      if (event.tripEndedOnServer) {
+      if (event.authRevoked) {
+        setTrip(null);
+        setUser(null);
+        setToken(null);
+        setBus(null);
+        setRoute(null);
+        void stopTrackingResources();
+        setErrorMessage(event.error || 'Session expired. Please sign in again.');
+      } else if (event.tripEndedOnServer) {
         setTrip(null);
         void stopTrackingResources();
         setErrorMessage(event.error || 'Trip ended on server.');
@@ -766,15 +809,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
     });
     return () => setBackgroundSyncListener(null);
   }, [stopTrackingResources]);
-
-  // 1-second ticker while trip is active for live age & stale indicators
-  useEffect(() => {
-    if (!trip) return;
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(id);
-  }, [trip]);
 
   // Check location permissions on mount and re-check when returning from Settings
   useEffect(() => {
@@ -1087,16 +1121,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
     }
   }, [trip, token, serverUrl, stopTrackingResources]);
 
-  const isFixStale = useMemo(() => {
-    if (!trip || !lastFixAt) return false;
-    return nowMs - lastFixAt > STALE_FIX_THRESHOLD_MS;
-  }, [trip, lastFixAt, nowMs]);
-
-  const isServerAckStale = useMemo(() => {
-    if (!trip || !lastAcceptedAt) return false;
-    return nowMs - lastAcceptedAt > SERVER_STALE_THRESHOLD_MS;
-  }, [trip, lastAcceptedAt, nowMs]);
-
   const value = useMemo<DriverContextValue>(
     () => ({
       isBootstrapping,
@@ -1126,9 +1150,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
       locationServicesEnabled,
       recheckLocationPermissions,
       requestLocationPermissions,
-      isFixStale,
-      isServerAckStale,
-      nowMs,
       login,
       register,
       updateUserProfile,
@@ -1169,9 +1190,6 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
       locationServicesEnabled,
       recheckLocationPermissions,
       requestLocationPermissions,
-      isFixStale,
-      isServerAckStale,
-      nowMs,
       login,
       register,
       updateUserProfile,

@@ -6,11 +6,18 @@ import {
 } from '@/constants/config';
 import type { DriverLocationPayload } from '@/types/driver';
 
+const MAX_FUTURE_SKEW_MS = 2 * 60 * 1000;
+
 export function normalizeLocationObject(
   location: LocationObject,
   busId: string,
   tripId: string
 ): DriverLocationPayload | null {
+  // Reject mocked / spoofed GPS fixes reported by the OS
+  if (location.mocked === true) {
+    return null;
+  }
+
   const { latitude, longitude, speed, heading, accuracy } = location.coords;
 
   if (
@@ -30,7 +37,12 @@ export function normalizeLocationObject(
 
   let speedKmh: number | null = null;
   if (speed != null && Number.isFinite(speed) && speed >= 0) {
-    speedKmh = Math.min(MAX_VALID_SPEED_KMH, Math.round(speed * 3.6 * 10) / 10);
+    const computedKmh = Math.round(speed * 3.6 * 10) / 10;
+    // Reject impossible speed spikes rather than silently clamping them
+    if (computedKmh > MAX_VALID_SPEED_KMH) {
+      return null;
+    }
+    speedKmh = computedKmh;
   }
 
   const normalizedHeading =
@@ -43,9 +55,11 @@ export function normalizeLocationObject(
       ? Math.round(accuracy)
       : null;
 
-  const timestamp = location.timestamp
-    ? new Date(location.timestamp).toISOString()
-    : new Date().toISOString();
+  const tsMs = location.timestamp ? Number(location.timestamp) : Date.now();
+  if (!Number.isFinite(tsMs) || tsMs > Date.now() + MAX_FUTURE_SKEW_MS) {
+    return null;
+  }
+  const timestamp = new Date(tsMs).toISOString();
 
   return {
     busId,

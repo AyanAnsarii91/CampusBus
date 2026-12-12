@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,6 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LocationPermissionCard } from '@/components/LocationPermissionCard';
 import { StatusPill, type PillTone } from '@/components/StatusPill';
 import { StudentDashboardScreen } from '@/components/StudentDashboardScreen';
+import {
+  SERVER_STALE_THRESHOLD_MS,
+  STALE_FIX_THRESHOLD_MS,
+} from '@/constants/config';
 import { useDriver } from '@/context/DriverContext';
 import { formatBusTitle, formatRelativeAge } from '@/services/locationUtils';
 import { styles } from '@/styles/driverConsole.styles';
@@ -49,15 +53,29 @@ function DriverTripConsole() {
     queueCount,
     isFlushingQueue,
     backgroundActive,
-    isFixStale,
-    isServerAckStale,
-    nowMs,
     refreshDriverData,
     startTrip,
     stopTrip,
     flushQueue,
     logout,
   } = useDriver();
+
+  // Localized 1s clock ticker so unrelated tabs (Profile/Routes) do not re-render
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!trip) return;
+    const id = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [trip]);
+
+  const isFixStale = Boolean(
+    trip && lastFixAt && nowMs - lastFixAt > STALE_FIX_THRESHOLD_MS
+  );
+  const isServerAckStale = Boolean(
+    trip && lastAcceptedAt && nowMs - lastAcceptedAt > SERVER_STALE_THRESHOLD_MS
+  );
 
   const scheme = useColorScheme();
   const isDark = scheme === 'dark';

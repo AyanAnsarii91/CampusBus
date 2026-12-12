@@ -130,7 +130,6 @@ export interface ActiveTripStorage {
   busTitle?: string;
   shift: ShiftType;
   startedAt: string;
-  token: string;
   serverUrl: string;
 }
 

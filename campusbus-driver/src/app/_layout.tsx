@@ -45,7 +45,7 @@ class StartupErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error): void {
-    console.warn('[StartupErrorBoundary]', error);
+    if (__DEV__) console.warn('[StartupErrorBoundary]', error);
     void SplashScreen.hideAsync().catch(() => {});
   }
 

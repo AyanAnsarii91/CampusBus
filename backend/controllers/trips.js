@@ -1,6 +1,19 @@
 import Trip from "../models/Trip.js";
 import Bus from "../models/Bus.js";
 import { clearSpeedCache, processLocation } from "../services/location.js";
+
+const driverRateMap = new Map();
+const MIN_LOCATION_INTERVAL_MS = 800;
+const MAX_BATCH_SIZE = 200;
+
+function isRateLimited(driverId) {
+  const key = String(driverId);
+  const now = Date.now();
+  const prev = driverRateMap.get(key) || 0;
+  if (now - prev < MIN_LOCATION_INTERVAL_MS) return true;
+  driverRateMap.set(key, now);
+  return false;
+}
 export async function start(req, res, next) {
   try {
     if (req.user?.role !== "driver") {
@@ -82,7 +95,7 @@ export async function stop(req, res, next) {
         endedAt: trip.endedAt,
         stopArrivals: trip.stopArrivals || [],
       });
-    clearSpeedCache(String(trip.busId));
+    clearSpeedCache(String(trip.busId), String(trip._id));
     res.json({ trip });
   } catch (e) {
     next(e);
@@ -115,6 +128,9 @@ export async function recordLocation(req, res, next) {
   try {
     if (req.user?.role !== "driver") {
       return res.status(403).json({ message: "Only drivers can record locations." });
+    }
+    if (isRateLimited(req.user._id)) {
+      return res.status(429).json({ message: "Location updates are too frequent. Please slow down." });
     }
     const trip = await Trip.findOne({
       _id: req.params.id,
@@ -154,6 +170,9 @@ export async function recordLocationBatch(req, res, next) {
     if (req.user?.role !== "driver") {
       return res.status(403).json({ message: "Only drivers can record locations." });
     }
+    if (isRateLimited(req.user._id)) {
+      return res.status(429).json({ message: "Location updates are too frequent. Please slow down." });
+    }
     const trip = await Trip.findOne({
       _id: req.params.id,
       driverId: req.user._id,
@@ -171,6 +190,11 @@ export async function recordLocationBatch(req, res, next) {
     if (!rawList.length) {
       return res.json({ ok: true, processed: 0 });
     }
+    if (rawList.length > MAX_BATCH_SIZE) {
+      return res.status(400).json({
+        message: `Batch exceeds maximum allowed size (${MAX_BATCH_SIZE}).`,
+      });
+    }
 
     const sorted = [...rawList].sort((a, b) => {
       const ta = new Date(a.timestamp || 0).getTime();
@@ -178,10 +202,14 @@ export async function recordLocationBatch(req, res, next) {
       return ta - tb;
     });
 
+    const seenTimestamps = new Set();
     let lastData = null;
     let processedCount = 0;
     for (const item of sorted) {
       if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) continue;
+      const isoTs = item.timestamp ? new Date(item.timestamp).toISOString() : new Date().toISOString();
+      if (seenTimestamps.has(isoTs)) continue;
+      seenTimestamps.add(isoTs);
       const payload = {
         busId: String(bus._id),
         tripId: String(trip._id),
@@ -190,13 +218,15 @@ export async function recordLocationBatch(req, res, next) {
         speed: item.speed != null ? Number(item.speed) : null,
         heading: item.heading != null ? Number(item.heading) : null,
         accuracy: item.accuracy != null ? Number(item.accuracy) : null,
-        timestamp: item.timestamp ? new Date(item.timestamp).toISOString() : new Date().toISOString(),
+        timestamp: isoTs,
       };
       try {
         lastData = await processLocation(payload);
         processedCount++;
       } catch (err) {
-        console.warn("[Trips] Batch point skipped:", err.message);
+        if (err.status !== 409) {
+          console.warn("[Trips] Batch point skipped:", err.message);
+        }
       }
     }
 

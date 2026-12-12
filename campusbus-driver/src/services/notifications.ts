@@ -28,7 +28,7 @@ if (Platform.OS !== 'web') {
       },
     });
   } catch (err) {
-    console.warn('[Notifications] Handler registration failed:', err);
+    if (__DEV__) console.warn('[Notifications] Handler registration failed:', err);
   }
 }
 

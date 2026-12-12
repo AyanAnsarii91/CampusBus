@@ -56,6 +56,16 @@ export function ProfileAvatarCard({
     .map((p) => p[0]?.toUpperCase() || '')
     .join('');
 
+  const deleteTempFileQuietly = (uri: string | null | undefined) => {
+    if (!uri || Platform.OS === 'web') return;
+    try {
+      const f = new FileSystem.File(uri);
+      if (f.exists) f.delete();
+    } catch {
+      // Ignore cleanup errors for temporary manipulated images
+    }
+  };
+
   const compressToUnder100Kb = async (uri: string): Promise<string> => {
     if (typeof uri !== 'string' || !uri.trim()) {
       throw new Error('Selected photo does not have a valid file URI.');
@@ -81,6 +91,7 @@ export function ProfileAvatarCard({
       [{ resize: { width: 320 } }],
       { compress: 0.5, format: ImageManipulator.SaveFormat.JPEG }
     );
+    deleteTempFileQuietly(pass1.uri);
     if (!pass2?.uri || typeof pass2.uri !== 'string') {
       throw new Error('Image compression failed to produce a valid output URI.');
     }
@@ -104,6 +115,7 @@ export function ProfileAvatarCard({
   const handleNativePickPhoto = async (source: 'gallery' | 'camera') => {
     setPhotoError(null);
     setPhotoMessage(null);
+    let compressedUri: string | null = null;
 
     try {
       const perm =
@@ -141,7 +153,7 @@ export function ProfileAvatarCard({
       setPreviewUri(rawUri);
       setUploadingPhoto(true);
 
-      const compressedUri = await compressToUnder100Kb(rawUri);
+      compressedUri = await compressToUnder100Kb(rawUri);
       setPreviewUri(compressedUri);
       await uploadProfilePhoto({
         uri: compressedUri,
@@ -154,6 +166,7 @@ export function ProfileAvatarCard({
         err instanceof Error ? err.message : 'Failed to upload profile photo.'
       );
     } finally {
+      deleteTempFileQuietly(compressedUri);
       setUploadingPhoto(false);
       setPreviewUri(null);
     }

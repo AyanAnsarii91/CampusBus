@@ -6,6 +6,9 @@ import Trip from "../models/Trip.js";
 import { verifyFirebaseToken } from "../services/firebaseAuth.js";
 
 export function setupSockets(io) {
+  const socketDriverRateMap = new Map();
+  const MIN_SOCKET_LOCATION_INTERVAL_MS = 800;
+
   io.use(async (socket, next) => {
     try {
       const raw =
@@ -70,6 +73,16 @@ export function setupSockets(io) {
     socket.on("driver:location", async (payload) => {
       try {
         if (socket.user.role !== "driver") return;
+        const driverRateKey = String(socket.user._id);
+        const now = Date.now();
+        const prev = socketDriverRateMap.get(driverRateKey) || 0;
+        if (now - prev < MIN_SOCKET_LOCATION_INTERVAL_MS) {
+          return socket.emit("location:error", {
+            message: "Location updates are too frequent.",
+          });
+        }
+        socketDriverRateMap.set(driverRateKey, now);
+
         const driver = await User.findById(socket.user._id).select(
           "role isActive",
         );

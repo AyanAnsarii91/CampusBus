@@ -76,9 +76,8 @@ export function LoginScreen() {
 
     setSubmitting(true);
     try {
-      const serverOverride = showServerConfig
-        ? customServer.trim()
-        : undefined;
+      const serverOverride =
+        __DEV__ && showServerConfig ? customServer.trim() : undefined;
       if (mode === 'register') {
         await register(
           name.trim(),
@@ -276,37 +275,41 @@ export function LoginScreen() {
               </View>
             </View>
 
-            <Pressable
-              onPress={() => setShowServerConfig((v) => !v)}
-              style={styles.serverToggle}>
-              <Text style={[styles.serverToggleText, { color: palette.muted }]}>
-                {showServerConfig ? 'Hide Server URL' : 'Server Settings'}
-              </Text>
-            </Pressable>
+            {__DEV__ ? (
+              <>
+                <Pressable
+                  onPress={() => setShowServerConfig((v) => !v)}
+                  style={styles.serverToggle}>
+                  <Text style={[styles.serverToggleText, { color: palette.muted }]}>
+                    {showServerConfig ? 'Hide Server URL' : 'Server Settings'}
+                  </Text>
+                </Pressable>
 
-            {showServerConfig ? (
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: palette.muted }]}>
-                  Backend URL
-                </Text>
-                <TextInput
-                  value={customServer}
-                  onChangeText={setCustomServer}
-                  placeholder={DEFAULT_SERVER_URL}
-                  placeholderTextColor={palette.muted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: palette.inputBg,
-                      borderColor: palette.border,
-                      color: palette.text,
-                    },
-                  ]}
-                />
-              </View>
+                {showServerConfig ? (
+                  <View style={styles.field}>
+                    <Text style={[styles.label, { color: palette.muted }]}>
+                      Backend URL (Dev Only)
+                    </Text>
+                    <TextInput
+                      value={customServer}
+                      onChangeText={setCustomServer}
+                      placeholder={DEFAULT_SERVER_URL}
+                      placeholderTextColor={palette.muted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: palette.inputBg,
+                          borderColor: palette.border,
+                          color: palette.text,
+                        },
+                      ]}
+                    />
+                  </View>
+                ) : null}
+              </>
             ) : null}
 
             <Pressable

@@ -21,7 +21,9 @@ import {
 } from '@/services/notifications';
 import {
   clearActiveTripContext,
+  clearAuthSession,
   getActiveTripContext,
+  getAuthToken,
 } from '@/services/storage';
 import type { DriverLocationPayload } from '@/types/driver';
 
@@ -31,6 +33,7 @@ export interface BackgroundSyncEvent {
   queueCount: number;
   error?: string;
   tripEndedOnServer?: boolean;
+  authRevoked?: boolean;
 }
 
 type BackgroundSyncListener = (event: BackgroundSyncEvent) => void;
@@ -60,12 +63,15 @@ if (Platform.OS !== 'web') {
   try {
     TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error) {
-      console.warn('[BackgroundLocation] Task error:', error.message);
+      if (__DEV__) console.warn('[BackgroundLocation] Task error:', error.message);
       return;
     }
 
-    const ctx = await getActiveTripContext();
-    if (!ctx) {
+    const [ctx, token] = await Promise.all([
+      getActiveTripContext(),
+      getAuthToken(),
+    ]);
+    if (!ctx || !token) {
       await stopBackgroundUpdatesSafely();
       return;
     }
@@ -89,7 +95,7 @@ if (Platform.OS !== 'web') {
         const combined = [...queuedRows.map((r) => r.payload), ...payloads];
         const res = await recordLocationBatchApi(
           ctx.serverUrl,
-          ctx.token,
+          token,
           ctx.tripId,
           combined
         );
@@ -112,7 +118,7 @@ if (Platform.OS !== 'web') {
       } else {
         const res = await recordLocationApi(
           ctx.serverUrl,
-          ctx.token,
+          token,
           ctx.tripId,
           payloads[0]
         );
@@ -131,6 +137,19 @@ if (Platform.OS !== 'web') {
         });
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        await clearAuthSession();
+        await stopBackgroundUpdatesSafely();
+        void dismissDriverTripNotification();
+        listener?.({
+          latestPayload,
+          queueCount: 0,
+          error: 'Session expired. Please sign in again.',
+          tripEndedOnServer: true,
+          authRevoked: true,
+        });
+        return;
+      }
       if (
         err instanceof ApiError &&
         (err.status === 403 ||
@@ -170,6 +189,6 @@ if (Platform.OS !== 'web') {
     }
   });
   } catch (err) {
-    console.warn('[BackgroundLocation] Task registration failed:', err);
+    if (__DEV__) console.warn('[BackgroundLocation] Task registration failed:', err);
   }
 }

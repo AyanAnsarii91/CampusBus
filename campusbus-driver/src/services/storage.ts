@@ -1,7 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import { DEFAULT_SERVER_URL } from '@/constants/config';
+import {
+  ALLOWED_PRODUCTION_HOSTS,
+  DEFAULT_SERVER_URL,
+} from '@/constants/config';
 import type { ActiveTripStorage, DriverUser } from '@/types/driver';
 
 const KEYS = {
@@ -32,12 +35,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-async function setItem(key: string, value: string): Promise<void> {
+async function setItem(key: string, value: string): Promise<boolean> {
   if (Platform.OS === 'web') {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(key, value);
     }
-    return;
+    return true;
   }
   try {
     await withTimeout(
@@ -45,8 +48,10 @@ async function setItem(key: string, value: string): Promise<void> {
       SECURE_STORE_TIMEOUT_MS,
       `SecureStore.setItemAsync(${key})`
     );
+    return true;
   } catch (err) {
-    console.warn('[Storage] setItem failed:', key, err);
+    if (__DEV__) console.warn('[Storage] setItem failed:', key, err);
+    return false;
   }
 }
 
@@ -64,17 +69,17 @@ async function getItem(key: string): Promise<string | null> {
       `SecureStore.getItemAsync(${key})`
     );
   } catch (err) {
-    console.warn('[Storage] getItem failed:', key, err);
+    if (__DEV__) console.warn('[Storage] getItem failed:', key, err);
     return null;
   }
 }
 
-async function deleteItem(key: string): Promise<void> {
+async function deleteItem(key: string): Promise<boolean> {
   if (Platform.OS === 'web') {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(key);
     }
-    return;
+    return true;
   }
   try {
     await withTimeout(
@@ -82,15 +87,33 @@ async function deleteItem(key: string): Promise<void> {
       SECURE_STORE_TIMEOUT_MS,
       `SecureStore.deleteItemAsync(${key})`
     );
+    return true;
   } catch (err) {
-    console.warn('[Storage] deleteItem failed:', key, err);
+    if (__DEV__) console.warn('[Storage] deleteItem failed:', key, err);
+    return false;
   }
 }
 
 export function normalizeServerUrl(url: string): string {
-  const trimmed = url.trim().replace(/\/+$/, '');
+  const trimmed = url.trim().replace(/\/+$/, '').replace(/\/api$/, '');
   if (!trimmed) return DEFAULT_SERVER_URL;
-  return trimmed.replace(/\/api$/, '');
+
+  try {
+    const parsed = new URL(trimmed);
+    const isProduction = typeof __DEV__ !== 'undefined' ? !__DEV__ : true;
+    if (isProduction) {
+      if (parsed.protocol !== 'https:') return DEFAULT_SERVER_URL;
+      const allowed = ALLOWED_PRODUCTION_HOSTS.some(
+        (host) => parsed.hostname.toLowerCase() === host
+      );
+      if (!allowed) return DEFAULT_SERVER_URL;
+    } else if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return DEFAULT_SERVER_URL;
+    }
+    return parsed.origin;
+  } catch {
+    return DEFAULT_SERVER_URL;
+  }
 }
 
 export async function saveAuthSession(
@@ -119,12 +142,17 @@ export async function getStoredUser(): Promise<DriverUser | null> {
   }
 }
 
-export async function clearAuthSession(): Promise<void> {
-  await Promise.all([
+export async function clearAuthSession(): Promise<boolean> {
+  const results = await Promise.all([
     deleteItem(KEYS.TOKEN),
     deleteItem(KEYS.USER),
     deleteItem(KEYS.ACTIVE_TRIP),
   ]);
+  const allCleared = results.every(Boolean);
+  if (!allCleared && __DEV__) {
+    console.warn('[Storage] One or more auth session keys failed to clear.');
+  }
+  return allCleared;
 }
 
 export async function getServerUrl(): Promise<string> {
