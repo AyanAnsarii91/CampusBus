@@ -57,7 +57,8 @@ async function stopBackgroundUpdatesSafely(): Promise<void> {
 }
 
 if (Platform.OS !== 'web') {
-  TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
+  try {
+    TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
     if (error) {
       console.warn('[BackgroundLocation] Task error:', error.message);
       return;
@@ -168,4 +169,7 @@ if (Platform.OS !== 'web') {
       });
     }
   });
+  } catch (err) {
+    console.warn('[BackgroundLocation] Task registration failed:', err);
+  }
 }

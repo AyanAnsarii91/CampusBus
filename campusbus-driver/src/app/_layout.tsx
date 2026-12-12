@@ -1,7 +1,14 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { Component, useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
 
 import '@/services/backgroundLocation';
 import '@/services/notifications';
@@ -11,14 +18,63 @@ import AppTabs from '@/components/app-tabs';
 import { LoginScreen } from '@/components/LoginScreen';
 import { DriverProvider, useDriver } from '@/context/DriverContext';
 
-SplashScreen.preventAutoHideAsync();
+const SPLASH_FALLBACK_HIDE_MS = 4000;
+
+try {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+} catch {
+  // Ignore if native splash screen is unavailable
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class StartupErrorBoundary extends Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      message: error?.message || 'An unexpected startup error occurred.',
+    };
+  }
+
+  componentDidCatch(error: Error): void {
+    console.warn('[StartupErrorBoundary]', error);
+    void SplashScreen.hideAsync().catch(() => {});
+  }
+
+  private handleRetry = () => {
+    this.setState({ hasError: false, message: '' });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorTitle}>Something went wrong</Text>
+          <Text style={styles.errorMessage}>{this.state.message}</Text>
+          <Pressable onPress={this.handleRetry} style={styles.retryBtn}>
+            <Text style={styles.retryText}>Try Again</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function RootGate() {
   const { isBootstrapping, user } = useDriver();
 
   useEffect(() => {
     if (!isBootstrapping) {
-      SplashScreen.hideAsync().catch(() => {});
+      void SplashScreen.hideAsync().catch(() => {});
       void checkAndApplyOtaUpdate();
     }
   }, [isBootstrapping]);
@@ -40,12 +96,22 @@ function RootGate() {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void SplashScreen.hideAsync().catch(() => {});
+    }, SPLASH_FALLBACK_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <DriverProvider>
-        <RootGate />
-      </DriverProvider>
-    </ThemeProvider>
+    <StartupErrorBoundary>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <DriverProvider>
+          <RootGate />
+        </DriverProvider>
+      </ThemeProvider>
+    </StartupErrorBoundary>
   );
 }
 
@@ -54,5 +120,36 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: '#090D16',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 12,
+  },
+  errorTitle: {
+    color: '#F9FAFB',
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  errorMessage: {
+    color: '#9CA3AF',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  retryBtn: {
+    marginTop: 8,
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

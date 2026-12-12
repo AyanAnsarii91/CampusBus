@@ -14,18 +14,22 @@ let lastStudentNotifAt = 0;
 let lastStudentKey = '';
 
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async (notification) => {
-      const id = notification.request.identifier;
-      const isOngoingLive = id === DRIVER_LIVE_ID || id === STUDENT_LIVE_ID;
-      return {
-        shouldShowBanner: !isOngoingLive,
-        shouldShowList: true,
-        shouldPlaySound: !isOngoingLive,
-        shouldSetBadge: false,
-      };
-    },
-  });
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async (notification) => {
+        const id = notification.request.identifier;
+        const isOngoingLive = id === DRIVER_LIVE_ID || id === STUDENT_LIVE_ID;
+        return {
+          shouldShowBanner: !isOngoingLive,
+          shouldShowList: true,
+          shouldPlaySound: !isOngoingLive,
+          shouldSetBadge: false,
+        };
+      },
+    });
+  } catch (err) {
+    console.warn('[Notifications] Handler registration failed:', err);
+  }
 }
 
 export async function ensureNotificationChannels(): Promise<void> {

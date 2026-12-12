@@ -12,6 +12,26 @@ const KEYS = {
   STUDENT_PREFS: 'campusbus_student_prefs',
 } as const;
 
+const SECURE_STORE_TIMEOUT_MS = 3500;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function setItem(key: string, value: string): Promise<void> {
   if (Platform.OS === 'web') {
     if (typeof localStorage !== 'undefined') {
@@ -19,7 +39,15 @@ async function setItem(key: string, value: string): Promise<void> {
     }
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  try {
+    await withTimeout(
+      SecureStore.setItemAsync(key, value),
+      SECURE_STORE_TIMEOUT_MS,
+      `SecureStore.setItemAsync(${key})`
+    );
+  } catch (err) {
+    console.warn('[Storage] setItem failed:', key, err);
+  }
 }
 
 async function getItem(key: string): Promise<string | null> {
@@ -29,7 +57,16 @@ async function getItem(key: string): Promise<string | null> {
     }
     return null;
   }
-  return SecureStore.getItemAsync(key);
+  try {
+    return await withTimeout(
+      SecureStore.getItemAsync(key),
+      SECURE_STORE_TIMEOUT_MS,
+      `SecureStore.getItemAsync(${key})`
+    );
+  } catch (err) {
+    console.warn('[Storage] getItem failed:', key, err);
+    return null;
+  }
 }
 
 async function deleteItem(key: string): Promise<void> {
@@ -39,7 +76,15 @@ async function deleteItem(key: string): Promise<void> {
     }
     return;
   }
-  await SecureStore.deleteItemAsync(key);
+  try {
+    await withTimeout(
+      SecureStore.deleteItemAsync(key),
+      SECURE_STORE_TIMEOUT_MS,
+      `SecureStore.deleteItemAsync(${key})`
+    );
+  } catch (err) {
+    console.warn('[Storage] deleteItem failed:', key, err);
+  }
 }
 
 export function normalizeServerUrl(url: string): string {

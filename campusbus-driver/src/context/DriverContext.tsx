@@ -225,17 +225,28 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
     }
     setLocationServicesEnabled(servicesEnabled);
 
-    const fg = await Location.getForegroundPermissionsAsync();
-    const fgGranted = fg.status === 'granted';
-    setForegroundPermission(fgGranted ? 'granted' : 'denied');
-    setCanAskForeground(fg.canAskAgain ?? true);
+    let fgGranted = false;
+    try {
+      const fg = await Location.getForegroundPermissionsAsync();
+      fgGranted = fg.status === 'granted';
+      setForegroundPermission(fgGranted ? 'granted' : 'denied');
+      setCanAskForeground(fg.canAskAgain ?? true);
+    } catch (err) {
+      console.warn('[DriverContext] Foreground permission check failed:', err);
+      setForegroundPermission('unknown');
+    }
 
     let bgGranted = false;
     if (Platform.OS !== 'web') {
-      const bg = await Location.getBackgroundPermissionsAsync();
-      bgGranted = bg.status === 'granted';
-      setBackgroundPermission(bgGranted ? 'granted' : 'denied');
-      setCanAskBackground(bg.canAskAgain ?? true);
+      try {
+        const bg = await Location.getBackgroundPermissionsAsync();
+        bgGranted = bg.status === 'granted';
+        setBackgroundPermission(bgGranted ? 'granted' : 'denied');
+        setCanAskBackground(bg.canAskAgain ?? true);
+      } catch (err) {
+        console.warn('[DriverContext] Background permission check failed:', err);
+        setBackgroundPermission('unknown');
+      }
     } else {
       setBackgroundPermission('granted');
       setCanAskBackground(false);
@@ -655,59 +666,79 @@ export function DriverProvider({ children }: { children: React.ReactNode }) {
     [startGpsTracking, stopTrackingResources]
   );
 
-  // Bootstrap auth session on app mount
+  // Bootstrap auth session on app mount without blocking splash dismissal on slow network calls
   useEffect(() => {
     let mounted = true;
     (async () => {
+      let storedServer = DEFAULT_SERVER_URL;
+      let storedToken: string | null = null;
+      let storedUser: DriverUser | null = null;
+
       try {
-        const [storedServer, storedToken, storedUser] = await Promise.all([
+        const [resolvedServer, resolvedToken, resolvedUser] = await Promise.all([
           getServerUrl(),
           getAuthToken(),
           getStoredUser(),
         ]);
+        storedServer = resolvedServer;
+        storedToken = resolvedToken;
+        storedUser = resolvedUser;
         if (!mounted) return;
         setServerUrl(storedServer);
 
-        if (storedToken) {
-          try {
-            const { user: verifiedUser } = await fetchMe(
-              storedServer,
-              storedToken
-            );
-            if (!mounted) return;
-            if (verifiedUser.role !== 'driver' && verifiedUser.role !== 'student') {
-              await clearAuthSession();
-              setErrorMessage(
-                'Admin accounts should use the CampusBus web portal.'
-              );
-            } else {
-              await saveAuthSession(storedToken, verifiedUser);
-              setToken(storedToken);
-              setUser(verifiedUser);
-              if (verifiedUser.role === 'driver') {
-                await loadDriverWorkspace(verifiedUser, storedToken, storedServer);
-              }
-            }
-          } catch (err) {
-            if (!mounted) return;
-            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-              await clearAuthSession();
-              setErrorMessage(err.message);
-            } else if (
-              storedUser &&
-              (storedUser.role === 'driver' || storedUser.role === 'student')
-            ) {
-              // Offline fallback with cached user
-              setToken(storedToken);
-              setUser(storedUser);
-              setErrorMessage(
-                'Unable to reach server. Check network or server URL.'
-              );
-            }
+        if (
+          storedToken &&
+          storedUser &&
+          (storedUser.role === 'driver' || storedUser.role === 'student')
+        ) {
+          setToken(storedToken);
+          setUser(storedUser);
+        }
+      } catch (err) {
+        console.warn('[DriverContext] Startup storage read failed:', err);
+      } finally {
+        // Always release splash screen promptly after local storage check
+        if (mounted) setIsBootstrapping(false);
+      }
+
+      if (!mounted || !storedToken) return;
+
+      // Verify token & load workspace in the background after UI mounts
+      try {
+        const { user: verifiedUser } = await fetchMe(storedServer, storedToken);
+        if (!mounted) return;
+        if (verifiedUser.role !== 'driver' && verifiedUser.role !== 'student') {
+          await clearAuthSession();
+          setToken(null);
+          setUser(null);
+          setErrorMessage(
+            'Admin accounts should use the CampusBus web portal.'
+          );
+        } else {
+          await saveAuthSession(storedToken, verifiedUser);
+          setToken(storedToken);
+          setUser(verifiedUser);
+          if (verifiedUser.role === 'driver') {
+            await loadDriverWorkspace(verifiedUser, storedToken, storedServer);
           }
         }
-      } finally {
-        if (mounted) setIsBootstrapping(false);
+      } catch (err) {
+        if (!mounted) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          await clearAuthSession();
+          setToken(null);
+          setUser(null);
+          setErrorMessage(err.message);
+        } else if (
+          storedUser &&
+          (storedUser.role === 'driver' || storedUser.role === 'student')
+        ) {
+          setErrorMessage(
+            'Unable to reach server. Showing cached session — check network or server URL.'
+          );
+        } else {
+          console.warn('[DriverContext] Background session verify failed:', err);
+        }
       }
     })();
 
