@@ -14,6 +14,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.ayanansarii.campusbusdriver",
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -68,6 +69,12 @@
       "eas": {
         "projectId": "71198371-aaa4-4c85-bf91-4f69744688bb"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/71198371-aaa4-4c85-bf91-4f69744688bb"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }

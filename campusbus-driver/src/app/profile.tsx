@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,15 +25,22 @@ export default function ProfileTabScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.header}>
-          <Text style={[styles.eyebrow, { color: palette.muted }]}>
-            {user?.role === 'driver' ? 'DRIVER ACCOUNT' : 'STUDENT ACCOUNT'}
-          </Text>
-          <Text style={[styles.title, { color: palette.text }]}>Profile</Text>
-        </View>
-        <ProfilePanel />
-      </ScrollView>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
+          <View style={styles.header}>
+            <Text style={[styles.eyebrow, { color: palette.muted }]}>
+              {user?.role === 'driver' ? 'DRIVER ACCOUNT' : 'STUDENT ACCOUNT'}
+            </Text>
+            <Text style={[styles.title, { color: palette.text }]}>Profile</Text>
+          </View>
+          <ProfilePanel />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -40,9 +49,13 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
+  flex: {
+    flex: 1,
+  },
   scroll: {
+    flexGrow: 1,
     padding: 16,
-    paddingBottom: BottomTabInset + 24,
+    paddingBottom: BottomTabInset + 48,
     gap: 14,
     maxWidth: MaxContentWidth,
     width: '100%',

@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-nativ
 
 import '@/services/backgroundLocation';
 import '@/services/notifications';
+import { checkAndApplyOtaUpdate } from '@/services/updates';
 
 import AppTabs from '@/components/app-tabs';
 import { LoginScreen } from '@/components/LoginScreen';
@@ -18,6 +19,7 @@ function RootGate() {
   useEffect(() => {
     if (!isBootstrapping) {
       SplashScreen.hideAsync().catch(() => {});
+      void checkAndApplyOtaUpdate();
     }
   }, [isBootstrapping]);
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -55,6 +56,7 @@ export function LoginScreen() {
       };
 
   const handleSubmit = async () => {
+    Keyboard.dismiss();
     clearError();
     setLocalError(null);
 
@@ -103,10 +105,12 @@ export function LoginScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}>
           <View style={styles.brandBlock}>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>CAMPUSBUS MOBILE</Text>
@@ -137,6 +141,7 @@ export function LoginScreen() {
                   <Pressable
                     key={tab}
                     onPress={() => {
+                      Keyboard.dismiss();
                       setMode(tab);
                       setLocalError(null);
                       clearError();
@@ -339,7 +344,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 48,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',

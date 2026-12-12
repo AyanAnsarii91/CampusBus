@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   Text,
   TextInput,
@@ -54,6 +55,7 @@ export function ProfileDetailsCard({
   };
 
   const handleCancelEdit = () => {
+    Keyboard.dismiss();
     setName(user?.name || '');
     setEmail(user?.email || '');
     setPhone(user?.phone || '');
@@ -64,6 +66,7 @@ export function ProfileDetailsCard({
   };
 
   const handleSave = async () => {
+    Keyboard.dismiss();
     setError(null);
     setSuccess(null);
     if (!name.trim() || !email.trim()) {

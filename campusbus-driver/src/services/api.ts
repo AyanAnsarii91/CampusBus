@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import type {
@@ -166,18 +167,28 @@ export async function uploadProfilePhotoApi(
     ) {
       throw new ApiError('Invalid image URI. Please select a valid photo.', 400);
     }
-    const nativePart: { uri: string; name: string; type: string } = {
-      uri: photo.uri.trim(),
-      name:
-        typeof photo.name === 'string' && photo.name.trim()
-          ? photo.name.trim()
-          : 'profile.jpg',
-      type:
-        typeof photo.type === 'string' && photo.type.trim()
-          ? photo.type.trim()
-          : 'image/jpeg',
+    const uri = photo.uri.trim();
+    const nativeFile = new FileSystem.File(uri);
+    if (!nativeFile.exists) {
+      throw new ApiError('Selected image file no longer exists. Please pick it again.', 400);
+    }
+    const mimeType =
+      typeof photo.type === 'string' && photo.type.trim()
+        ? photo.type.trim()
+        : nativeFile.type || 'image/jpeg';
+    const fileName =
+      typeof photo.name === 'string' && photo.name.trim()
+        ? photo.name.trim()
+        : nativeFile.name || 'profile.jpg';
+
+    // Expo SDK 58 WinterCG fetch requires a Blob or an object implementing .bytes()
+    // (such as expo-file-system's File instance) rather than a plain { uri, name, type } object.
+    const filePart = {
+      name: fileName,
+      type: mimeType,
+      bytes: () => nativeFile.bytes(),
     };
-    formData.append('photo', nativePart as unknown as Blob);
+    formData.append('photo', filePart as unknown as Blob);
   }
 
   const base = serverUrl.replace(/\/+$/, '');
