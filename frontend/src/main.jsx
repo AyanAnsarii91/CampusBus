@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import ServerWakeUp from "./components/ServerWakeUp";
 import { AuthProvider } from "./hooks/useAuth";
 import { ThemeProvider } from "./context/ThemeContext";
 import { registerSW } from "virtual:pwa-register";
@@ -23,7 +24,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <App />
+          <ServerWakeUp>
+            <App />
+          </ServerWakeUp>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
