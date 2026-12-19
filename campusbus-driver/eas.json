@@ -15,6 +15,10 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://campusbus-backend-wc17.onrender.com",
+        "EXPO_PUBLIC_SOCKET_URL": "https://campusbus-backend-wc17.onrender.com"
+      },
       "android": {
         "buildType": "apk"
       }
@@ -22,6 +26,10 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://campusbus-backend-wc17.onrender.com",
+        "EXPO_PUBLIC_SOCKET_URL": "https://campusbus-backend-wc17.onrender.com"
+      },
       "android": {
         "buildType": "apk"
       }

@@ -1,5 +1,8 @@
-export const DEFAULT_SERVER_URL = 'https://campusbus-1czm.onrender.com';
-export const ALLOWED_PRODUCTION_HOSTS = ['campusbus-1czm.onrender.com'] as const;
+export const DEFAULT_SERVER_URL = 'https://campusbus-backend-wc17.onrender.com';
+export const ALLOWED_PRODUCTION_HOSTS = [
+  'campusbus-backend-wc17.onrender.com',
+  'campusbus-1czm.onrender.com',
+] as const;
 
 export const BACKGROUND_LOCATION_TASK = 'CAMPUSBUS_BACKGROUND_LOCATION_TASK';
 

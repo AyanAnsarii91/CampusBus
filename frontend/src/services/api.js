@@ -2,7 +2,7 @@ import axios from "axios";
 import { auth } from "./firebase";
 
 const LOCAL_BACKEND_URL = "http://localhost:5000";
-const PRODUCTION_BACKEND_URL = "https://campusbus-1czm.onrender.com";
+const PRODUCTION_BACKEND_URL = "https://campusbus-backend-wc17.onrender.com";
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
 const isNative =

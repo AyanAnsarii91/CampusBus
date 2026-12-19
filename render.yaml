@@ -7,9 +7,9 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://campusbus-1czm.onrender.com/api
+        value: https://campusbus-backend-wc17.onrender.com/api
       - key: VITE_SOCKET_URL
-        value: https://campusbus-1czm.onrender.com
+        value: https://campusbus-backend-wc17.onrender.com
     routes:
       - type: rewrite
         source: /*

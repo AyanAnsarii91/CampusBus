@@ -27,6 +27,8 @@ const defaultOrigins = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "https://prashanticampusbus.onrender.com",
+  "https://campusbus-backend-wc17.onrender.com",
+  "https://campusbus-1czm.onrender.com",
 ];
 const parseOrigins = (...values) =>
   values
