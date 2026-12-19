@@ -16,6 +16,7 @@ import { checkAndApplyOtaUpdate } from '@/services/updates';
 
 import AppTabs from '@/components/app-tabs';
 import { LoginScreen } from '@/components/LoginScreen';
+import { ServerWakeUp } from '@/components/ServerWakeUp';
 import { DriverProvider, useDriver } from '@/context/DriverContext';
 
 const SPLASH_FALLBACK_HIDE_MS = 4000;
@@ -107,9 +108,11 @@ export default function RootLayout() {
   return (
     <StartupErrorBoundary>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <DriverProvider>
-          <RootGate />
-        </DriverProvider>
+        <ServerWakeUp>
+          <DriverProvider>
+            <RootGate />
+          </DriverProvider>
+        </ServerWakeUp>
       </ThemeProvider>
     </StartupErrorBoundary>
   );
